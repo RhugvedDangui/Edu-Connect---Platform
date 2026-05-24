@@ -1,0 +1,21 @@
+# Python Processing Server Dependencies
+fastapi>=0.104.0
+uvicorn>=0.24.0
+python-dotenv>=1.0.0
+python-multipart>=0.0.6
+
+# AI / ML
+openai>=1.0.0
+sentence-transformers>=2.2.0
+torch>=2.0.0
+
+# Video / Image Processing
+opencv-python>=4.8.0
+numpy>=1.24.0
+easyocr>=1.7.0
+
+# PDF Processing (for RAG)
+pdfplumber>=0.10.0
+
+# HTTP client (if needed internally)
+httpx>=0.25.0

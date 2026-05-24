@@ -1,0 +1,1220 @@
+`<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI Classroom — ER Diagram (Chen Notation)</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    background: #0f0f1a;
+    overflow: hidden;
+    height: 100vh;
+  }
+
+  /* ─── TOP BAR ─── */
+  .topbar {
+    position: fixed; top: 0; left: 0; right: 0; z-index: 200;
+    background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+    color: #fff; padding: 10px 24px;
+    display: flex; align-items: center; justify-content: space-between;
+    box-shadow: 0 4px 20px rgba(0,0,0,.5);
+    height: 50px;
+  }
+  .topbar h1 { font-size: 16px; font-weight: 600; }
+  .topbar .sub { font-size: 12px; opacity: .6; margin-top: 2px; }
+  .controls { display: flex; gap: 8px; align-items: center; }
+  .controls button {
+    background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.15);
+    color: #fff; padding: 5px 14px; border-radius: 6px; cursor: pointer;
+    font-size: 12px; transition: background .2s;
+  }
+  .controls button:hover { background: rgba(255,255,255,.25); }
+  .zoom-label { font-size: 12px; opacity: .7; min-width: 48px; text-align: center; }
+
+  /* ─── LEGEND ─── */
+  .legend {
+    position: fixed; bottom: 16px; left: 16px; z-index: 200;
+    background: rgba(255,255,255,.95); backdrop-filter: blur(10px);
+    border-radius: 12px; padding: 14px 18px;
+    box-shadow: 0 4px 20px rgba(0,0,0,.15); font-size: 12px;
+    max-width: 240px;
+  }
+  .legend h3 { margin-bottom: 8px; font-size: 13px; color: #333; font-weight: 700; }
+  .legend-row { display: flex; align-items: center; gap: 8px; margin: 5px 0; }
+  .legend-icon { width: 24px; height: 16px; flex-shrink: 0; }
+  .legend .pk-u { text-decoration: underline; font-weight: 700; }
+
+  /* ─── CANVAS ─── */
+  .canvas-wrapper {
+    width: 100vw; height: 100vh; padding-top: 50px;
+    overflow: hidden; cursor: grab; position: relative;
+    background:
+      radial-gradient(circle at 50% 50%, rgba(50,50,80,.3) 0%, transparent 70%),
+      repeating-linear-gradient(0deg, transparent, transparent 49px, rgba(255,255,255,.03) 50px),
+      repeating-linear-gradient(90deg, transparent, transparent 49px, rgba(255,255,255,.03) 50px);
+  }
+  .canvas-wrapper.grabbing { cursor: grabbing; }
+
+  #canvas {
+    position: absolute;
+    transform-origin: 0 0;
+  }
+
+  /* ─── ENTITY BOX ─── */
+  .entity {
+    position: absolute;
+    border-radius: 8px;
+    background: #1e1e2e;
+    min-width: 180px;
+    box-shadow: 0 4px 20px rgba(0,0,0,.4);
+    z-index: 20;
+    border: 2px solid rgba(255,255,255,.08);
+    transition: box-shadow .2s, border-color .2s;
+  }
+  .entity:hover {
+    box-shadow: 0 8px 35px rgba(0,0,0,.6);
+    border-color: rgba(255,255,255,.2);
+    z-index: 30;
+  }
+  .entity-header {
+    padding: 8px 14px;
+    font-weight: 700;
+    font-size: 12px;
+    text-align: center;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    color: #fff;
+    border-radius: 6px 6px 0 0;
+  }
+  .entity-attrs { padding: 4px 0; }
+  .attr-row {
+    padding: 2px 10px;
+    font-size: 11px;
+    color: #ccc;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    white-space: nowrap;
+  }
+  .attr-row .pk { text-decoration: underline; font-weight: 700; color: #fff; }
+  .attr-row .fk { color: #ff6b6b; font-style: italic; }
+  .attr-row .type { color: #666; font-size: 9.5px; margin-left: auto; }
+  .attr-row .badge {
+    font-size: 7px; padding: 1px 4px; border-radius: 3px;
+    font-weight: 700; margin-left: 3px; line-height: 1.2;
+  }
+  .badge-pk { background: #2ecc71; color: #fff; }
+  .badge-fk { background: #e74c3c; color: #fff; }
+  .badge-uq { background: #f39c12; color: #fff; }
+  .badge-ttl { background: #e53935; color: #fff; animation: ttlPulse 2s infinite; }
+  @keyframes ttlPulse { 0%,100%{ opacity:1; } 50%{ opacity:.55; } }
+
+  /* ─── RELATIONSHIP SVG ─── */
+  svg#relSvg {
+    position: absolute; top: 0; left: 0;
+    pointer-events: none; z-index: 10;
+  }
+  .rel-group { pointer-events: all; cursor: pointer; }
+  .rel-group:hover .rel-path { stroke-width: 3.5; filter: drop-shadow(0 0 6px currentColor); }
+  .rel-group:hover .rel-diamond { stroke-width: 3; }
+  .rel-group:hover .rel-label-bg { opacity: 1; }
+  .rel-group:hover .rel-label { opacity: 1; font-size: 10.5px; }
+
+  .rel-path {
+    fill: none;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    transition: stroke-width .15s;
+    opacity: 0.7;
+  }
+  .rel-group:hover .rel-path { opacity: 1; }
+  .rel-diamond {
+    fill: #1e1e2e;
+    stroke-width: 2;
+    transition: stroke-width .15s;
+  }
+  .rel-label-bg {
+    fill: #1e1e2e;
+    opacity: 0.9;
+  }
+  .rel-label {
+    font-family: 'Segoe UI', sans-serif;
+    font-size: 9.5px;
+    fill: #fff;
+    font-weight: 600;
+    text-anchor: middle;
+    dominant-baseline: central;
+    opacity: 0.9;
+  }
+  .card-text {
+    font-family: 'Segoe UI', sans-serif;
+    font-size: 13px;
+    font-weight: 800;
+    text-anchor: middle;
+    dominant-baseline: central;
+  }
+
+  /* ─── TOOLTIP ─── */
+  .tooltip {
+    position: fixed; z-index: 300;
+    background: rgba(30,30,46,.96); color: #fff;
+    padding: 10px 16px; border-radius: 8px;
+    font-size: 13px; pointer-events: none;
+    box-shadow: 0 4px 20px rgba(0,0,0,.5);
+    display: none; max-width: 320px;
+    border: 1px solid rgba(255,255,255,.12);
+    line-height: 1.5;
+  }
+  .tooltip .tt-from, .tooltip .tt-to { font-weight: 700; color: #7ec8f8; }
+  .tooltip .tt-rel { color: #ff6b6b; }
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div>
+    <h1>🎓 AI Classroom Knowledge Intelligence System — ER Diagram</h1>
+    <div class="sub">Chen Notation · 29 Entities · 50 Relationships · Hover lines for details</div>
+  </div>
+  <div class="controls">
+    <button onclick="zoomIn()">+ Zoom</button>
+    <span class="zoom-label" id="zoomLabel">100%</span>
+    <button onclick="zoomOut()">− Zoom</button>
+    <button onclick="resetView()">↺ Reset</button>
+    <button onclick="fitAll()">⊞ Fit</button>
+  </div>
+</div>
+
+<div class="legend">
+  <h3>Legend — Chen Notation</h3>
+  <div class="legend-row">
+    <svg class="legend-icon" viewBox="0 0 24 16"><rect x="1" y="1" width="22" height="14" rx="3" fill="#1e1e2e" stroke="#888" stroke-width="1.5"/></svg>
+    Entity (Table)
+  </div>
+  <div class="legend-row">
+    <svg class="legend-icon" viewBox="0 0 24 16"><polygon points="12,1 23,8 12,15 1,8" fill="#1e1e2e" stroke="#e74c3c" stroke-width="1.5"/></svg>
+    Relationship
+  </div>
+  <div class="legend-row">
+    <svg class="legend-icon" viewBox="0 0 24 16"><rect x="1" y="4" width="22" height="9" rx="2" fill="#2ecc71"/><text x="12" y="10" fill="#fff" font-size="7" text-anchor="middle" font-weight="700">PK</text></svg>
+    <span class="pk-u">Primary Key</span> (underlined)
+  </div>
+  <div class="legend-row">
+    <svg class="legend-icon" viewBox="0 0 24 16"><rect x="1" y="4" width="22" height="9" rx="2" fill="#e74c3c"/><text x="12" y="10" fill="#fff" font-size="7" text-anchor="middle" font-weight="700">FK</text></svg>
+    <span style="color:#e74c3c;font-style:italic">Foreign Key</span>
+  </div>
+  <div class="legend-row">
+    <svg class="legend-icon" viewBox="0 0 24 16"><line x1="2" y1="8" x2="22" y2="8" stroke="#888" stroke-width="2"/></svg>
+    <span><b style="color:#e74c3c">1</b> ─── <b style="color:#e74c3c">M</b> Cardinality</span>
+  </div>
+  <div class="legend-row">
+    <svg class="legend-icon" viewBox="0 0 24 16"><rect x="1" y="4" width="22" height="9" rx="2" fill="#e53935"/><text x="12" y="10" fill="#fff" font-size="6" text-anchor="middle" font-weight="700">TTL</text></svg>
+    <span style="color:#e53935;font-weight:600">TTL Index</span> (auto-delete)
+  </div>
+  <div class="legend-row" style="margin-top:4px;font-size:10px;color:#888">
+    Hover a line to see relationship details
+  </div>
+</div>
+
+<div class="tooltip" id="tooltip"></div>
+
+<div class="canvas-wrapper" id="wrapper">
+  <div id="canvas"></div>
+</div>
+
+<script>
+// ════════════════════════════════════════════════════════════
+// ENTITY DATA — positions optimized to minimize crossings
+// Wide spacing: ~500px vertical gaps, ~450px horizontal gaps
+// ════════════════════════════════════════════════════════════
+
+const COLORS = {
+  user: '#3498db',
+  org: '#9b59b6',
+  classroom: '#27ae60',
+  subject: '#e67e22',
+  lecture: '#e74c3c',
+  assessment: '#e91e8c',
+  doubt: '#00bcd4',
+  announce: '#009688',
+  notify: '#5c6bc0',
+  progress: '#8bc34a',
+  system: '#78909c',
+};
+
+const entities = [
+  // ── ROW 1: User hub + satellites (top, y ~100-200) ──
+  {
+    id: 'users', label: 'USERS', color: COLORS.user,
+    x: 2800, y: 180,
+    attrs: [
+      { name: '_id', type: 'ObjectId', pk: true },
+      { name: 'firstName', type: 'String' },
+      { name: 'lastName', type: 'String' },
+      { name: 'email', type: 'String', uq: true },
+      { name: 'password', type: 'String' },
+      { name: 'avatar', type: 'String' },
+      { name: 'role', type: 'Enum' },
+      { name: 'departmentId', type: 'ObjectId', fk: true },
+      { name: 'rollNumber', type: 'String' },
+      { name: 'phone', type: 'String' },
+      { name: 'bio', type: 'String' },
+      { name: 'isActive', type: 'Boolean' },
+      { name: 'lastLogin', type: 'Date' },
+      { name: 'createdAt', type: 'Date' },
+      { name: 'updatedAt', type: 'Date' },
+    ]
+  },
+  {
+    id: 'role_requests', label: 'ROLE REQUESTS', color: COLORS.system,
+    x: 3350, y: 50,
+    attrs: [
+      { name: '_id', type: 'ObjectId', pk: true },
+      { name: 'userId', type: 'ObjectId', fk: true },
+      { name: 'requestedRole', type: 'Enum' },
+      { name: 'status', type: 'Enum' },
+      { name: 'justification', type: 'String' },
+      { name: 'documents', type: 'JSON[]' },
+      { name: 'reviewedBy', type: 'ObjectId', fk: true },
+      { name: 'reviewNote', type: 'String' },
+      { name: 'reviewedAt', type: 'Date' },
+      { name: 'createdAt', type: 'Date' },
+    ]
+  },
+  {
+    id: 'activity_logs', label: 'ACTIVITY LOGS', color: COLORS.system,
+    x: 3700, y: 180,
+    attrs: [
+      { name: '_id', type: 'ObjectId', pk: true },
+      { name: 'userId', type: 'ObjectId', fk: true },
+      { name: 'action', type: 'Enum' },
+      { name: 'resourceType', type: 'Enum' },
+      { name: 'resourceId', type: 'ObjectId' },
+      { name: 'metadata', type: 'JSON' },
+      { name: 'duration', type: 'Number' },
+      { name: 'ipAddress', type: 'String' },
+      { name: 'createdAt', type: 'Date' },
+      { name: 'expiresAt', type: 'Date', ttl: true },
+    ]
+  },
+  {
+    id: 'notifications', label: 'NOTIFICATIONS', color: COLORS.notify,
+    x: 3700, y: 530,
+    attrs: [
+      { name: '_id', type: 'ObjectId', pk: true },
+      { name: 'userId', type: 'ObjectId', fk: true },
+      { name: 'type', type: 'Enum' },
+      { name: 'title', type: 'String' },
+      { name: 'message', type: 'String' },
+      { name: 'relatedModel', type: 'Enum' },
+      { name: 'relatedId', type: 'ObjectId' },
+      { name: 'isRead', type: 'Boolean' },
+      { name: 'readAt', type: 'Date' },
+      { name: 'expiresAt', type: 'Date', ttl: true },
+      { name: 'createdAt', type: 'Date' },
+    ]
+  },
+
+  // ── ROW 2: Organization (y ~750) ──
+  {
+    id: 'departments', label: 'DEPARTMENTS', color: COLORS.org,
+    x: 2500, y: 750,
+    attrs: [
+      { name: '_id', type: 'ObjectId', pk: true },
+      { name: 'name', type: 'String' },
+      { name: 'code', type: 'String', uq: true },
+      { name: 'description', type: 'String' },
+      { name: 'hodId', type: 'ObjectId', fk: true },
+      { name: 'isActive', type: 'Boolean' },
+      { name: 'createdAt', type: 'Date' },
+      { name: 'updatedAt', type: 'Date' },
+    ]
+  },
+  {
+    id: 'courses', label: 'COURSES', color: COLORS.org,
+    x: 2050, y: 750,
+    attrs: [
+      { name: '_id', type: 'ObjectId', pk: true },
+      { name: 'name', type: 'String' },
+      { name: 'code', type: 'String', uq: true },
+      { name: 'departmentId', type: 'ObjectId', fk: true },
+      { name: 'duration', type: 'Number' },
+      { name: 'totalSemesters', type: 'Number' },
+      { name: 'description', type: 'String' },
+      { name: 'type', type: 'Enum' },
+      { name: 'isActive', type: 'Boolean' },
+      { name: 'createdAt', type: 'Date' },
+      { name: 'updatedAt', type: 'Date' },
+    ]
+  },
+
+  // ── ROW 2b: Curricula (y ~500) ──
+  {
+    id: 'curricula', label: 'CURRICULA', color: COLORS.org,
+    x: 2050, y: 500,
+    attrs: [
+      { name: '_id', type: 'ObjectId', pk: true },
+      { name: 'courseId', type: 'ObjectId', fk: true },
+      { name: 'name', type: 'String' },
+      { name: 'code', type: 'String', uq: true },
+      { name: 'regulationType', type: 'Enum' },
+      { name: 'version', type: 'String' },
+      { name: 'effectiveFromYear', type: 'Number' },
+      { name: 'effectiveToYear', type: 'Number' },
+      { name: 'totalSemesters', type: 'Number' },
+      { name: 'totalCredits', type: 'Number' },
+      { name: 'description', type: 'String' },
+      { name: 'isActive', type: 'Boolean' },
+      { name: 'createdAt', type: 'Date' },
+      { name: 'updatedAt', type: 'Date' },
+    ]
+  },
+
+  // ── ROW 2c: Course Subject Templates (y ~1000) ──
+  {
+    id: 'course_subjects', label: 'COURSE SUBJECTS', color: COLORS.subject,
+    x: 1550, y: 1000,
+    attrs: [
+      { name: '_id', type: 'ObjectId', pk: true },
+      { name: 'curriculumId', type: 'ObjectId', fk: true },
+      { name: 'name', type: 'String' },
+      { name: 'code', type: 'String' },
+      { name: 'semester', type: 'Number' },
+      { name: 'credits', type: 'Number' },
+      { name: 'type', type: 'Enum' },
+      { name: 'description', type: 'String' },
+      { name: 'syllabus', type: 'String[]' },
+      { name: 'isActive', type: 'Boolean' },
+      { name: 'createdAt', type: 'Date' },
+      { name: 'updatedAt', type: 'Date' },
+    ]
+  },
+  {
+    id: 'academic_terms', label: 'ACADEMIC TERMS', color: COLORS.system,
+    x: 1550, y: 750,
+    attrs: [
+      { name: '_id', type: 'ObjectId', pk: true },
+      { name: 'name', type: 'String' },
+      { name: 'year', type: 'Number' },
+      { name: 'semester', type: 'Number' },
+      { name: 'startDate', type: 'Date' },
+      { name: 'endDate', type: 'Date' },
+      { name: 'isCurrent', type: 'Boolean' },
+      { name: 'createdAt', type: 'Date' },
+      { name: 'updatedAt', type: 'Date' },
+    ]
+  },
+
+  // ── ROW 3: Classroom cluster (y ~1250) ──
+  {
+    id: 'classrooms', label: 'CLASSROOMS', color: COLORS.classroom,
+    x: 1750, y: 1250,
+    attrs: [
+      { name: '_id', type: 'ObjectId', pk: true },
+      { name: 'name', type: 'String' },
+      { name: 'code', type: 'String', uq: true },
+      { name: 'description', type: 'String' },
+      { name: 'courseId', type: 'ObjectId', fk: true },
+      { name: 'year', type: 'Number' },
+      { name: 'section', type: 'String' },
+      { name: 'academicTermId', type: 'ObjectId', fk: true },
+      { name: 'curriculumId', type: 'ObjectId', fk: true },
+      { name: 'createdBy', type: 'ObjectId', fk: true },
+      { name: 'visibility', type: 'Enum' },
+      { name: 'maxStudents', type: 'Number' },
+      { name: 'coverImage', type: 'String' },
+      { name: 'isArchived', type: 'Boolean' },
+      { name: 'createdAt', type: 'Date' },
+      { name: 'updatedAt', type: 'Date' },
+    ]
+  },
+  {
+    id: 'class_memberships', label: 'CLASS MEMBERSHIPS', color: COLORS.classroom,
+    x: 2350, y: 1250,
+    attrs: [
+      { name: '_id', type: 'ObjectId', pk: true },
+      { name: 'classroomId', type: 'ObjectId', fk: true },
+      { name: 'userId', type: 'ObjectId', fk: true },
+      { name: 'role', type: 'Enum' },
+      { name: 'status', type: 'Enum' },
+      { name: 'requestedBy', type: 'Enum' },
+      { name: 'requestMessage', type: 'String' },
+      { name: 'reviewedBy', type: 'ObjectId', fk: true },
+      { name: 'joinedAt', type: 'Date' },
+      { name: 'createdAt', type: 'Date' },
+      { name: 'updatedAt', type: 'Date' },
+    ]
+  },
+
+  // ── ROW 3b: Course Enrollments (y ~1000) ──
+  {
+    id: 'course_enrollments', label: 'COURSE ENROLLMENTS', color: COLORS.classroom,
+    x: 2900, y: 1000,
+    attrs: [
+      { name: '_id', type: 'ObjectId', pk: true },
+      { name: 'courseId', type: 'ObjectId', fk: true },
+      { name: 'studentId', type: 'ObjectId', fk: true },
+      { name: 'academicTermId', type: 'ObjectId', fk: true },
+      { name: 'curriculumId', type: 'ObjectId', fk: true },
+      { name: 'enrollmentType', type: 'Enum' },
+      { name: 'status', type: 'Enum' },
+      { name: 'enrolledAt', type: 'Date' },
+      { name: 'completedAt', type: 'Date' },
+      { name: 'createdAt', type: 'Date' },
+      { name: 'updatedAt', type: 'Date' },
+    ]
+  },
+
+  // ── ROW 4: Subjects hub (y ~1800) ──
+  {
+    id: 'subjects', label: 'SUBJECTS', color: COLORS.subject,
+    x: 1750, y: 1800,
+    attrs: [
+      { name: '_id', type: 'ObjectId', pk: true },
+      { name: 'courseSubjectId', type: 'ObjectId', fk: true },
+      { name: 'name', type: 'String' },
+      { name: 'code', type: 'String' },
+      { name: 'classroomId', type: 'ObjectId', fk: true },
+      { name: 'description', type: 'String' },
+      { name: 'credits', type: 'Number' },
+      { name: 'syllabus', type: 'String[]' },
+      { name: 'isActive', type: 'Boolean' },
+      { name: 'createdAt', type: 'Date' },
+      { name: 'updatedAt', type: 'Date' },
+    ]
+  },
+  {
+    id: 'subject_teachers', label: 'SUBJECT TEACHERS', color: COLORS.subject,
+    x: 2350, y: 1800,
+    attrs: [
+      { name: '_id', type: 'ObjectId', pk: true },
+      { name: 'subjectId', type: 'ObjectId', fk: true },
+      { name: 'userId', type: 'ObjectId', fk: true },
+      { name: 'role', type: 'Enum' },
+      { name: 'assignedAt', type: 'Date' },
+      { name: 'createdAt', type: 'Date' },
+    ]
+  },
+  {
+    id: 'announcements', label: 'ANNOUNCEMENTS', color: COLORS.announce,
+    x: 2800, y: 1800,
+    attrs: [
+      { name: '_id', type: 'ObjectId', pk: true },
+      { name: 'classroomId', type: 'ObjectId', fk: true },
+      { name: 'subjectId', type: 'ObjectId', fk: true },
+      { name: 'title', type: 'String' },
+      { name: 'content', type: 'String' },
+      { name: 'priority', type: 'Enum' },
+      { name: 'attachments', type: 'JSON[]' },
+      { name: 'createdBy', type: 'ObjectId', fk: true },
+      { name: 'isPinned', type: 'Boolean' },
+      { name: 'createdAt', type: 'Date' },
+      { name: 'updatedAt', type: 'Date' },
+    ]
+  },
+  {
+    id: 'student_progress', label: 'STUDENT PROGRESS', color: COLORS.progress,
+    x: 3300, y: 1800,
+    attrs: [
+      { name: '_id', type: 'ObjectId', pk: true },
+      { name: 'studentId', type: 'ObjectId', fk: true },
+      { name: 'subjectId', type: 'ObjectId', fk: true },
+      { name: 'quizAverage', type: 'Number' },
+      { name: 'quizzesTaken', type: 'Number' },
+      { name: 'assignmentAverage', type: 'Number' },
+      { name: 'assignmentsSubmitted', type: 'Number' },
+      { name: 'totalTimeSpent', type: 'Number' },
+      { name: 'overallScore', type: 'Number' },
+      { name: 'strengths', type: 'String[]' },
+      { name: 'weaknesses', type: 'String[]' },
+      { name: 'lastActive', type: 'Date' },
+      { name: 'lastCalculatedAt', type: 'Date' },
+      { name: 'updatedAt', type: 'Date' },
+    ]
+  },
+
+  // ── ROW 5: Lectures (y ~2400, left side) ──
+  {
+    id: 'lectures', label: 'LECTURES', color: COLORS.lecture,
+    x: 1200, y: 2400,
+    attrs: [
+      { name: '_id', type: 'ObjectId', pk: true },
+      { name: 'subjectId', type: 'ObjectId', fk: true },
+      { name: 'title', type: 'String' },
+      { name: 'description', type: 'String' },
+      { name: 'createdBy', type: 'ObjectId', fk: true },
+      { name: 'videoPath', type: 'String' },
+      { name: 'thumbnailPath', type: 'String' },
+      { name: 'fileSize', type: 'Number' },
+      { name: 'status', type: 'Enum' },
+      { name: 'progress', type: 'Number' },
+      { name: 'errorMessage', type: 'String' },
+      { name: 'duration', type: 'Number' },
+      { name: 'language', type: 'String' },
+      { name: 'lectureNumber', type: 'Number' },
+      { name: 'isPublished', type: 'Boolean' },
+      { name: 'createdAt', type: 'Date' },
+      { name: 'updatedAt', type: 'Date' },
+    ]
+  },
+  {
+    id: 'lecture_processing', label: 'LECTURE PROCESSING', color: '#c0392b',
+    x: 600, y: 2400,
+    attrs: [
+      { name: '_id', type: 'ObjectId', pk: true },
+      { name: 'lectureId', type: 'ObjectId', fk: true },
+      { name: 'audioPath', type: 'String' },
+      { name: 'transcriptPath', type: 'String' },
+      { name: 'visualsPath', type: 'String' },
+      { name: 'translations', type: 'JSON[]' },
+      { name: 'instructorSpeakerId', type: 'String' },
+      { name: 'speakerCount', type: 'Number' },
+      { name: 'topicCount', type: 'Number' },
+      { name: 'version', type: 'Number' },
+      { name: 'createdAt', type: 'Date' },
+      { name: 'updatedAt', type: 'Date' },
+    ]
+  },
+  {
+    id: 'lecture_progress', label: 'LECTURE PROGRESS', color: COLORS.progress,
+    x: 600, y: 2950,
+    attrs: [
+      { name: '_id', type: 'ObjectId', pk: true },
+      { name: 'lectureId', type: 'ObjectId', fk: true },
+      { name: 'studentId', type: 'ObjectId', fk: true },
+      { name: 'watchedDuration', type: 'Number' },
+      { name: 'totalDuration', type: 'Number' },
+      { name: 'percentWatched', type: 'Number' },
+      { name: 'lastPosition', type: 'Number' },
+      { name: 'isCompleted', type: 'Boolean' },
+      { name: 'topicsViewed', type: 'ObjectId[]' },
+      { name: 'notesDownloaded', type: 'Boolean' },
+      { name: 'translationUsed', type: 'String' },
+      { name: 'completedAt', type: 'Date' },
+      { name: 'updatedAt', type: 'Date' },
+    ]
+  },
+
+  // ── ROW 5b: Lecture Topics (center, y ~2950) ──
+  {
+    id: 'lecture_topics', label: 'LECTURE TOPICS', color: COLORS.lecture,
+    x: 1750, y: 2950,
+    attrs: [
+      { name: '_id', type: 'ObjectId', pk: true },
+      { name: 'lectureId', type: 'ObjectId', fk: true },
+      { name: 'title', type: 'String' },
+      { name: 'summary', type: 'String' },
+      { name: 'startTime', type: 'Number' },
+      { name: 'endTime', type: 'Number' },
+      { name: 'order', type: 'Number' },
+      { name: 'keyTerms', type: 'String[]' },
+      { name: 'textbookReferences', type: 'JSON[]' },
+      { name: 'notesPath', type: 'String' },
+      { name: 'textbookMappingPath', type: 'String' },
+      { name: 'diagramsDir', type: 'String' },
+      { name: 'diagramCount', type: 'Number' },
+      { name: 'processingStatus', type: 'Enum' },
+      { name: 'createdAt', type: 'Date' },
+      { name: 'updatedAt', type: 'Date' },
+    ]
+  },
+
+  // ── ROW 5: Assignments (y ~2400, right side) ──
+  {
+    id: 'assignments', label: 'ASSIGNMENTS', color: '#f1c40f',
+    x: 2900, y: 2400,
+    attrs: [
+      { name: '_id', type: 'ObjectId', pk: true },
+      { name: 'subjectId', type: 'ObjectId', fk: true },
+      { name: 'title', type: 'String' },
+      { name: 'description', type: 'String' },
+      { name: 'instructions', type: 'String' },
+      { name: 'attachments', type: 'JSON[]' },
+      { name: 'dueDate', type: 'Date' },
+      { name: 'totalMarks', type: 'Number' },
+      { name: 'createdBy', type: 'ObjectId', fk: true },
+      { name: 'isPublished', type: 'Boolean' },
+      { name: 'allowLateSubmission', type: 'Boolean' },
+      { name: 'latePenaltyPercent', type: 'Number' },
+      { name: 'createdAt', type: 'Date' },
+      { name: 'updatedAt', type: 'Date' },
+    ]
+  },
+  {
+    id: 'assignment_submissions', label: 'ASSIGNMENT SUBMISSIONS', color: '#f39c12',
+    x: 2900, y: 2950,
+    attrs: [
+      { name: '_id', type: 'ObjectId', pk: true },
+      { name: 'assignmentId', type: 'ObjectId', fk: true },
+      { name: 'studentId', type: 'ObjectId', fk: true },
+      { name: 'content', type: 'String' },
+      { name: 'attachments', type: 'JSON[]' },
+      { name: 'submittedAt', type: 'Date' },
+      { name: 'isLate', type: 'Boolean' },
+      { name: 'grade', type: 'Number' },
+      { name: 'feedback', type: 'String' },
+      { name: 'gradedBy', type: 'ObjectId', fk: true },
+      { name: 'gradedAt', type: 'Date' },
+      { name: 'status', type: 'Enum' },
+      { name: 'submissionCount', type: 'Number' },
+      { name: 'createdAt', type: 'Date' },
+      { name: 'updatedAt', type: 'Date' },
+    ]
+  },
+
+  // ── ROW 5: Quizzes (y ~2400, far right) ──
+  {
+    id: 'quizzes', label: 'QUIZZES', color: COLORS.assessment,
+    x: 3500, y: 2400,
+    attrs: [
+      { name: '_id', type: 'ObjectId', pk: true },
+      { name: 'subjectId', type: 'ObjectId', fk: true },
+      { name: 'title', type: 'String' },
+      { name: 'description', type: 'String' },
+      { name: 'type', type: 'Enum' },
+      { name: 'totalMarks', type: 'Number' },
+      { name: 'duration', type: 'Number' },
+      { name: 'startTime', type: 'Date' },
+      { name: 'endTime', type: 'Date' },
+      { name: 'shuffleQuestions', type: 'Boolean' },
+      { name: 'showResults', type: 'Enum' },
+      { name: 'maxAttempts', type: 'Number' },
+      { name: 'passingScore', type: 'Number' },
+      { name: 'createdBy', type: 'ObjectId', fk: true },
+      { name: 'isPublished', type: 'Boolean' },
+      { name: 'createdAt', type: 'Date' },
+      { name: 'updatedAt', type: 'Date' },
+    ]
+  },
+  {
+    id: 'quiz_questions', label: 'QUIZ QUESTIONS', color: COLORS.assessment,
+    x: 4050, y: 2950,
+    attrs: [
+      { name: '_id', type: 'ObjectId', pk: true },
+      { name: 'quizId', type: 'ObjectId', fk: true },
+      { name: 'topicId', type: 'ObjectId', fk: true },
+      { name: 'question', type: 'String' },
+      { name: 'type', type: 'Enum' },
+      { name: 'options', type: 'JSON[]' },
+      { name: 'correctAnswer', type: 'JSON' },
+      { name: 'marks', type: 'Number' },
+      { name: 'explanation', type: 'String' },
+      { name: 'difficulty', type: 'Enum' },
+      { name: 'order', type: 'Number' },
+      { name: 'createdAt', type: 'Date' },
+    ]
+  },
+  {
+    id: 'quiz_attempts', label: 'QUIZ ATTEMPTS', color: COLORS.assessment,
+    x: 3500, y: 2950,
+    attrs: [
+      { name: '_id', type: 'ObjectId', pk: true },
+      { name: 'quizId', type: 'ObjectId', fk: true },
+      { name: 'studentId', type: 'ObjectId', fk: true },
+      { name: 'answers', type: 'JSON[]' },
+      { name: 'score', type: 'Number' },
+      { name: 'percentage', type: 'Number' },
+      { name: 'isPassed', type: 'Boolean' },
+      { name: 'startedAt', type: 'Date' },
+      { name: 'completedAt', type: 'Date' },
+      { name: 'timeTaken', type: 'Number' },
+      { name: 'attemptNumber', type: 'Number' },
+      { name: 'createdAt', type: 'Date' },
+    ]
+  },
+
+  // ── ROW 6: Doubts cluster (y ~3550) ──
+  {
+    id: 'doubts', label: 'DOUBTS', color: COLORS.doubt,
+    x: 1750, y: 3550,
+    attrs: [
+      { name: '_id', type: 'ObjectId', pk: true },
+      { name: 'subjectId', type: 'ObjectId', fk: true },
+      { name: 'topicId', type: 'ObjectId', fk: true },
+      { name: 'studentId', type: 'ObjectId', fk: true },
+      { name: 'title', type: 'String' },
+      { name: 'question', type: 'String' },
+      { name: 'attachments', type: 'JSON[]' },
+      { name: 'status', type: 'Enum' },
+      { name: 'isAnonymous', type: 'Boolean' },
+      { name: 'tags', type: 'String[]' },
+      { name: 'createdAt', type: 'Date' },
+      { name: 'updatedAt', type: 'Date' },
+    ]
+  },
+  {
+    id: 'doubt_votes', label: 'DOUBT VOTES', color: COLORS.doubt,
+    x: 1200, y: 3550,
+    attrs: [
+      { name: '_id', type: 'ObjectId', pk: true },
+      { name: 'doubtId', type: 'ObjectId', fk: true },
+      { name: 'userId', type: 'ObjectId', fk: true },
+      { name: 'voteType', type: 'Enum' },
+      { name: 'createdAt', type: 'Date' },
+    ]
+  },
+  {
+    id: 'doubt_replies', label: 'DOUBT REPLIES', color: COLORS.doubt,
+    x: 2350, y: 3550,
+    attrs: [
+      { name: '_id', type: 'ObjectId', pk: true },
+      { name: 'doubtId', type: 'ObjectId', fk: true },
+      { name: 'parentReplyId', type: 'ObjectId', fk: true },
+      { name: 'userId', type: 'ObjectId', fk: true },
+      { name: 'isAI', type: 'Boolean' },
+      { name: 'content', type: 'String' },
+      { name: 'attachments', type: 'JSON[]' },
+      { name: 'isAccepted', type: 'Boolean' },
+      { name: 'createdAt', type: 'Date' },
+      { name: 'updatedAt', type: 'Date' },
+    ]
+  },
+  {
+    id: 'topic_mastery', label: 'TOPIC MASTERY', color: COLORS.progress,
+    x: 2900, y: 3550,
+    attrs: [
+      { name: '_id', type: 'ObjectId', pk: true },
+      { name: 'studentId', type: 'ObjectId', fk: true },
+      { name: 'topicId', type: 'ObjectId', fk: true },
+      { name: 'masteryLevel', type: 'Enum' },
+      { name: 'score', type: 'Number' },
+      { name: 'timeSpent', type: 'Number' },
+      { name: 'attempts', type: 'Number' },
+      { name: 'quizScoresOnTopic', type: 'Number[]' },
+      { name: 'lastAccessed', type: 'Date' },
+      { name: 'updatedAt', type: 'Date' },
+    ]
+  },
+];
+
+// ════════════════════════════════════════════════════════════
+// RELATIONSHIPS — color-coded, with manual bend overrides
+// ════════════════════════════════════════════════════════════
+
+const relationships = [
+  // ─── Organization ───
+  { from: 'users', to: 'departments', label: 'belongs to', fromCard: 'M', toCard: '1', color: '#9b59b6' },
+  { from: 'departments', to: 'users', label: 'headed by (HOD)', fromCard: '1', toCard: '1', color: '#b07cd8',
+    bendDir: 1, bendAmt: 100 },
+  { from: 'courses', to: 'departments', label: 'offered by', fromCard: 'M', toCard: '1', color: '#9b59b6' },
+
+  // ─── Curricula ───
+  { from: 'curricula', to: 'courses', label: 'version of', fromCard: 'M', toCard: '1', color: '#9b59b6' },
+
+  // ─── Course Subjects ───
+  { from: 'course_subjects', to: 'curricula', label: 'defined in', fromCard: 'M', toCard: '1', color: '#e67e22' },
+
+  // ─── Classroom ───
+  { from: 'classrooms', to: 'courses', label: 'under course', fromCard: 'M', toCard: '1', color: '#27ae60' },
+  { from: 'classrooms', to: 'academic_terms', label: 'in term', fromCard: 'M', toCard: '1', color: '#2ecc71' },
+  { from: 'classrooms', to: 'curricula', label: 'follows', fromCard: 'M', toCard: '1', color: '#9b59b6',
+    bendDir: 1, bendAmt: 100 },
+  { from: 'classrooms', to: 'users', label: 'created by', fromCard: 'M', toCard: '1', color: '#1abc9c',
+    bendDir: -1, bendAmt: 150 },
+
+  // ─── Course Enrollment ───
+  { from: 'course_enrollments', to: 'courses', label: 'enrolled in', fromCard: 'M', toCard: '1', color: '#2ecc71' },
+  { from: 'course_enrollments', to: 'users', label: 'student', fromCard: 'M', toCard: '1', color: '#27ae60',
+    bendDir: -1, bendAmt: 100 },
+  { from: 'course_enrollments', to: 'academic_terms', label: 'for term', fromCard: 'M', toCard: '1', color: '#1abc9c' },
+  { from: 'course_enrollments', to: 'curricula', label: 'under', fromCard: 'M', toCard: '1', color: '#9b59b6',
+    bendDir: 1, bendAmt: 150 },
+
+  // ─── Membership ───
+  { from: 'class_memberships', to: 'classrooms', label: 'enrolled in', fromCard: 'M', toCard: '1', color: '#27ae60' },
+  { from: 'class_memberships', to: 'users', label: 'member of', fromCard: 'M', toCard: '1', color: '#2ecc71' },
+
+  // ─── Subjects ───
+  { from: 'subjects', to: 'course_subjects', label: 'from template', fromCard: 'M', toCard: '1', color: '#d35400' },
+  { from: 'subjects', to: 'classrooms', label: 'taught in', fromCard: 'M', toCard: '1', color: '#e67e22' },
+  { from: 'subject_teachers', to: 'subjects', label: 'teaches', fromCard: 'M', toCard: '1', color: '#e67e22' },
+  { from: 'subject_teachers', to: 'users', label: 'teacher', fromCard: 'M', toCard: '1', color: '#d35400',
+    bendDir: 1, bendAmt: 120 },
+
+  // ─── Lectures ───
+  { from: 'lectures', to: 'subjects', label: 'covers', fromCard: 'M', toCard: '1', color: '#e74c3c' },
+  { from: 'lectures', to: 'users', label: 'uploaded by', fromCard: 'M', toCard: '1', color: '#c0392b',
+    bendDir: -1, bendAmt: 220 },
+  { from: 'lecture_processing', to: 'lectures', label: 'processes', fromCard: '1', toCard: '1', color: '#c0392b' },
+  { from: 'lecture_topics', to: 'lectures', label: 'has topics', fromCard: 'M', toCard: '1', color: '#e74c3c' },
+
+  // ─── Assignments ───
+  { from: 'assignments', to: 'subjects', label: 'for subject', fromCard: 'M', toCard: '1', color: '#f1c40f' },
+  { from: 'assignment_submissions', to: 'assignments', label: 'submitted for', fromCard: 'M', toCard: '1', color: '#f39c12' },
+  { from: 'assignment_submissions', to: 'users', label: 'by student', fromCard: 'M', toCard: '1', color: '#e67e22',
+    bendDir: 1, bendAmt: 250 },
+
+  // ─── Quizzes ───
+  { from: 'quizzes', to: 'subjects', label: 'for subject', fromCard: 'M', toCard: '1', color: '#e91e8c' },
+  { from: 'quiz_questions', to: 'quizzes', label: 'contains', fromCard: 'M', toCard: '1', color: '#e91e8c' },
+  { from: 'quiz_questions', to: 'lecture_topics', label: 'on topic', fromCard: 'M', toCard: '1', color: '#d81b7f',
+    bendDir: -1, bendAmt: 120 },
+  { from: 'quiz_attempts', to: 'quizzes', label: 'attempts', fromCard: 'M', toCard: '1', color: '#e91e8c' },
+  { from: 'quiz_attempts', to: 'users', label: 'taken by', fromCard: 'M', toCard: '1', color: '#c2185b',
+    bendDir: 1, bendAmt: 320 },
+
+  // ─── Doubts ───
+  { from: 'doubts', to: 'subjects', label: 'in subject', fromCard: 'M', toCard: '1', color: '#0097a7',
+    bendDir: 1, bendAmt: 200 },
+  { from: 'doubts', to: 'lecture_topics', label: 'about topic', fromCard: 'M', toCard: '1', color: '#00bcd4' },
+  { from: 'doubts', to: 'users', label: 'asked by', fromCard: 'M', toCard: '1', color: '#00acc1',
+    bendDir: -1, bendAmt: 300 },
+  { from: 'doubt_votes', to: 'doubts', label: 'upvotes', fromCard: 'M', toCard: '1', color: '#0097a7' },
+  { from: 'doubt_votes', to: 'users', label: 'voted by', fromCard: 'M', toCard: '1', color: '#00838f',
+    bendDir: -1, bendAmt: 370 },
+  { from: 'doubt_replies', to: 'doubts', label: 'replies to', fromCard: 'M', toCard: '1', color: '#26c6da' },
+  { from: 'doubt_replies', to: 'doubt_replies', label: 'parent reply', fromCard: 'M', toCard: '1', color: '#80deea',
+    bendDir: 1, bendAmt: 100 },
+  { from: 'doubt_replies', to: 'users', label: 'replied by', fromCard: 'M', toCard: '1', color: '#4dd0e1',
+    bendDir: 1, bendAmt: 370 },
+
+  // ─── Announcements ───
+  { from: 'announcements', to: 'classrooms', label: 'for classroom', fromCard: 'M', toCard: '1', color: '#00897b',
+    bendDir: 1, bendAmt: 160 },
+  { from: 'announcements', to: 'subjects', label: 'for subject', fromCard: 'M', toCard: '1', color: '#009688' },
+
+  // ─── Notifications ───
+  { from: 'notifications', to: 'users', label: 'notifies', fromCard: 'M', toCard: '1', color: '#5c6bc0' },
+
+  // ─── Student Progress ───
+  { from: 'student_progress', to: 'users', label: 'tracks student', fromCard: 'M', toCard: '1', color: '#8bc34a',
+    bendDir: 1, bendAmt: 180 },
+  { from: 'student_progress', to: 'subjects', label: 'in subject', fromCard: 'M', toCard: '1', color: '#7cb342' },
+  { from: 'topic_mastery', to: 'users', label: 'mastered by', fromCard: 'M', toCard: '1', color: '#689f38',
+    bendDir: 1, bendAmt: 420 },
+  { from: 'topic_mastery', to: 'lecture_topics', label: 'mastery of', fromCard: 'M', toCard: '1', color: '#558b2f' },
+
+  // ─── Activity Logs ───
+  { from: 'activity_logs', to: 'users', label: 'logged by', fromCard: 'M', toCard: '1', color: '#78909c' },
+
+  // ─── Lecture Progress ───
+  { from: 'lecture_progress', to: 'lectures', label: 'watched', fromCard: 'M', toCard: '1', color: '#8bc34a' },
+  { from: 'lecture_progress', to: 'users', label: 'watched by', fromCard: 'M', toCard: '1', color: '#aed581',
+    bendDir: -1, bendAmt: 420 },
+
+  // ─── Role Requests ───
+  { from: 'role_requests', to: 'users', label: 'requested by', fromCard: 'M', toCard: '1', color: '#90a4ae' },
+];
+
+
+// ════════════════════════════════════════════════════════════
+// RENDER ENGINE
+// ════════════════════════════════════════════════════════════
+
+const canvas = document.getElementById('canvas');
+const wrapper = document.getElementById('wrapper');
+const tooltip = document.getElementById('tooltip');
+
+const entityMap = {};
+const entityElMap = {};
+
+// 1. RENDER ENTITY BOXES
+entities.forEach(e => {
+  const div = document.createElement('div');
+  div.className = 'entity';
+  div.style.left = e.x + 'px';
+  div.style.top = e.y + 'px';
+  div.id = 'entity-' + e.id;
+
+  let attrsHTML = '';
+  e.attrs.forEach(a => {
+    let nc = '', badge = '';
+    if (a.pk) { nc = 'pk'; badge = '<span class="badge badge-pk">PK</span>'; }
+    else if (a.fk) { nc = 'fk'; badge = '<span class="badge badge-fk">FK</span>'; }
+    if (a.uq) badge += '<span class="badge badge-uq">UQ</span>';
+    if (a.ttl) badge += '<span class="badge badge-ttl">TTL</span>';
+    attrsHTML += `<div class="attr-row"><span class="${nc}">${a.name}</span>${badge}<span class="type">${a.type}</span></div>`;
+  });
+
+  div.innerHTML = `
+    <div class="entity-header" style="background:${e.color}">${e.label}</div>
+    <div class="entity-attrs">${attrsHTML}</div>`;
+
+  canvas.appendChild(div);
+  entityMap[e.id] = e;
+  entityElMap[e.id] = div;
+});
+
+// 2. GEOMETRY HELPERS
+function getBox(id) {
+  const el = entityElMap[id];
+  const x = parseInt(el.style.left);
+  const y = parseInt(el.style.top);
+  const w = el.offsetWidth;
+  const h = el.offsetHeight;
+  return { x, y, w, h, cx: x + w/2, cy: y + h/2 };
+}
+
+function edgePoint(box, tx, ty) {
+  const dx = tx - box.cx;
+  const dy = ty - box.cy;
+  if (dx === 0 && dy === 0) return { x: box.cx, y: box.cy };
+  const hw = box.w / 2 + 6;
+  const hh = box.h / 2 + 6;
+  const sx = dx !== 0 ? hw / Math.abs(dx) : Infinity;
+  const sy = dy !== 0 ? hh / Math.abs(dy) : Infinity;
+  const s = Math.min(sx, sy, 1);
+  return { x: box.cx + dx * s, y: box.cy + dy * s };
+}
+
+// 3. DRAW RELATIONSHIPS WITH BEZIER CURVES
+setTimeout(() => {
+  let maxX = 0, maxY = 0;
+  entities.forEach(e => {
+    const el = entityElMap[e.id];
+    maxX = Math.max(maxX, e.x + el.offsetWidth + 300);
+    maxY = Math.max(maxY, e.y + el.offsetHeight + 300);
+  });
+  canvas.style.width = maxX + 'px';
+  canvas.style.height = maxY + 'px';
+
+  const svgNS = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(svgNS, 'svg');
+  svg.id = 'relSvg';
+  svg.setAttribute('width', maxX);
+  svg.setAttribute('height', maxY);
+  svg.style.width = maxX + 'px';
+  svg.style.height = maxY + 'px';
+
+  // Track pairs to auto-offset overlapping
+  const pairCount = {};
+
+  relationships.forEach((r, idx) => {
+    const fromBox = getBox(r.from);
+    const toBox = getBox(r.to);
+
+    // Pair key for auto offset
+    const pairKey = [r.from, r.to].sort().join('|');
+    if (!pairCount[pairKey]) pairCount[pairKey] = 0;
+    const pairIdx = pairCount[pairKey]++;
+
+    // Bend direction and amount
+    let bendDir = r.bendDir || (pairIdx % 2 === 0 ? 1 : -1);
+    let bendAmt = r.bendAmt || (pairIdx > 0 ? 70 + pairIdx * 60 : 0);
+
+    // Midpoint
+    const mx = (fromBox.cx + toBox.cx) / 2;
+    const my = (fromBox.cy + toBox.cy) / 2;
+
+    // Perpendicular direction
+    const dx = toBox.cx - fromBox.cx;
+    const dy = toBox.cy - fromBox.cy;
+    const len = Math.sqrt(dx*dx + dy*dy) || 1;
+    const px = -dy / len;
+    const py = dx / len;
+
+    // Control point
+    const cpx = mx + px * bendAmt * bendDir;
+    const cpy = my + py * bendAmt * bendDir;
+
+    // Diamond position (on the quadratic bezier at t=0.5)
+    const dmx = 0.25 * fromBox.cx + 0.5 * cpx + 0.25 * toBox.cx;
+    const dmy = 0.25 * fromBox.cy + 0.5 * cpy + 0.25 * toBox.cy;
+
+    // Edge points aimed at diamond
+    const fromEdge = edgePoint(fromBox, dmx, dmy);
+    const toEdge = edgePoint(toBox, dmx, dmy);
+
+    // Build SVG group
+    const g = document.createElementNS(svgNS, 'g');
+    g.setAttribute('class', 'rel-group');
+
+    // --- Hit area (invisible wide path for easier hover) ---
+    const hitPath = document.createElementNS(svgNS, 'path');
+    hitPath.setAttribute('d', `M${fromEdge.x},${fromEdge.y} Q${cpx},${cpy} ${toEdge.x},${toEdge.y}`);
+    hitPath.setAttribute('fill', 'none');
+    hitPath.setAttribute('stroke', 'transparent');
+    hitPath.setAttribute('stroke-width', '20');
+    g.appendChild(hitPath);
+
+    // --- Path: from → diamond ---
+    const cp1x = fromEdge.x + (cpx - fromEdge.x) * 0.55;
+    const cp1y = fromEdge.y + (cpy - fromEdge.y) * 0.55;
+    const path1 = document.createElementNS(svgNS, 'path');
+    path1.setAttribute('d', `M${fromEdge.x},${fromEdge.y} Q${cp1x},${cp1y} ${dmx},${dmy}`);
+    path1.setAttribute('class', 'rel-path');
+    path1.setAttribute('stroke', r.color);
+    g.appendChild(path1);
+
+    // --- Path: diamond → to ---
+    const cp2x = toEdge.x + (cpx - toEdge.x) * 0.55;
+    const cp2y = toEdge.y + (cpy - toEdge.y) * 0.55;
+    const path2 = document.createElementNS(svgNS, 'path');
+    path2.setAttribute('d', `M${dmx},${dmy} Q${cp2x},${cp2y} ${toEdge.x},${toEdge.y}`);
+    path2.setAttribute('class', 'rel-path');
+    path2.setAttribute('stroke', r.color);
+    g.appendChild(path2);
+
+    // --- Diamond shape ---
+    const ds = 24;
+    const diamond = document.createElementNS(svgNS, 'polygon');
+    diamond.setAttribute('class', 'rel-diamond');
+    diamond.setAttribute('stroke', r.color);
+    diamond.setAttribute('points',
+      `${dmx},${dmy-ds} ${dmx+ds},${dmy} ${dmx},${dmy+ds} ${dmx-ds},${dmy}`
+    );
+    g.appendChild(diamond);
+
+    // --- Label inside diamond ---
+    const labelText = r.label.length > 11 ? r.label.substring(0, 10) + '…' : r.label;
+
+    const bg = document.createElementNS(svgNS, 'rect');
+    const tw = Math.max(labelText.length * 5.8 + 12, 40);
+    bg.setAttribute('x', dmx - tw/2);
+    bg.setAttribute('y', dmy - 8);
+    bg.setAttribute('width', tw);
+    bg.setAttribute('height', 16);
+    bg.setAttribute('rx', 3);
+    bg.setAttribute('class', 'rel-label-bg');
+    g.appendChild(bg);
+
+    const txt = document.createElementNS(svgNS, 'text');
+    txt.setAttribute('class', 'rel-label');
+    txt.setAttribute('x', dmx);
+    txt.setAttribute('y', dmy);
+    txt.setAttribute('fill', r.color);
+    txt.textContent = labelText;
+    g.appendChild(txt);
+
+    // --- Cardinality circles near entity edges ---
+    const cardDist = 24;
+
+    // fromCard
+    const fdx = cp1x - fromEdge.x, fdy = cp1y - fromEdge.y;
+    const fl = Math.sqrt(fdx**2 + fdy**2) || 1;
+    const fcx = fromEdge.x + (fdx / fl) * cardDist;
+    const fcy = fromEdge.y + (fdy / fl) * cardDist;
+
+    const fcBg = document.createElementNS(svgNS, 'circle');
+    fcBg.setAttribute('cx', fcx); fcBg.setAttribute('cy', fcy);
+    fcBg.setAttribute('r', 11);
+    fcBg.setAttribute('fill', '#1a1a2e'); fcBg.setAttribute('stroke', r.color);
+    fcBg.setAttribute('stroke-width', 1.8);
+    g.appendChild(fcBg);
+
+    const fc = document.createElementNS(svgNS, 'text');
+    fc.setAttribute('class', 'card-text');
+    fc.setAttribute('x', fcx); fc.setAttribute('y', fcy);
+    fc.setAttribute('fill', r.color);
+    fc.textContent = r.fromCard;
+    g.appendChild(fc);
+
+    // toCard
+    const tdx = cp2x - toEdge.x, tdy = cp2y - toEdge.y;
+    const tl = Math.sqrt(tdx**2 + tdy**2) || 1;
+    const tcx = toEdge.x + (tdx / tl) * cardDist;
+    const tcy = toEdge.y + (tdy / tl) * cardDist;
+
+    const tcBg = document.createElementNS(svgNS, 'circle');
+    tcBg.setAttribute('cx', tcx); tcBg.setAttribute('cy', tcy);
+    tcBg.setAttribute('r', 11);
+    tcBg.setAttribute('fill', '#1a1a2e'); tcBg.setAttribute('stroke', r.color);
+    tcBg.setAttribute('stroke-width', 1.8);
+    g.appendChild(tcBg);
+
+    const tc = document.createElementNS(svgNS, 'text');
+    tc.setAttribute('class', 'card-text');
+    tc.setAttribute('x', tcx); tc.setAttribute('y', tcy);
+    tc.setAttribute('fill', r.color);
+    tc.textContent = r.toCard;
+    g.appendChild(tc);
+
+    // --- Tooltip ---
+    g.addEventListener('mouseenter', (ev) => {
+      const fromLabel = entityMap[r.from].label;
+      const toLabel = entityMap[r.to].label;
+      tooltip.innerHTML = `
+        <span class="tt-from">${fromLabel}</span>
+        <span class="tt-rel"> — ${r.label} → </span>
+        <span class="tt-to">${toLabel}</span><br/>
+        <span style="font-size:11px;color:#aaa">Cardinality: ${r.fromCard} : ${r.toCard}</span>`;
+      tooltip.style.display = 'block';
+      // Highlight connected entities
+      entityElMap[r.from].style.borderColor = r.color;
+      entityElMap[r.to].style.borderColor = r.color;
+      entityElMap[r.from].style.boxShadow = `0 0 20px ${r.color}44`;
+      entityElMap[r.to].style.boxShadow = `0 0 20px ${r.color}44`;
+    });
+    g.addEventListener('mousemove', (ev) => {
+      tooltip.style.left = (ev.clientX + 16) + 'px';
+      tooltip.style.top = (ev.clientY + 16) + 'px';
+    });
+    g.addEventListener('mouseleave', () => {
+      tooltip.style.display = 'none';
+      entityElMap[r.from].style.borderColor = '';
+      entityElMap[r.to].style.borderColor = '';
+      entityElMap[r.from].style.boxShadow = '';
+      entityElMap[r.to].style.boxShadow = '';
+    });
+
+    svg.appendChild(g);
+  });
+
+  canvas.insertBefore(svg, canvas.firstChild);
+  fitAll();
+}, 120);
+
+
+// ════════════════════════════════════════════════════════════
+// PAN + ZOOM (with zoom-to-cursor)
+// ════════════════════════════════════════════════════════════
+
+let scale = 1, panX = 0, panY = 0;
+let isPanning = false, startX, startY;
+
+function applyTransform() {
+  canvas.style.transform = `translate(${panX}px, ${panY}px) scale(${scale})`;
+  document.getElementById('zoomLabel').textContent = Math.round(scale * 100) + '%';
+}
+
+wrapper.addEventListener('mousedown', e => {
+  if (e.button !== 0) return;
+  isPanning = true;
+  startX = e.clientX - panX;
+  startY = e.clientY - panY;
+  wrapper.classList.add('grabbing');
+});
+window.addEventListener('mousemove', e => {
+  if (!isPanning) return;
+  panX = e.clientX - startX;
+  panY = e.clientY - startY;
+  applyTransform();
+});
+window.addEventListener('mouseup', () => {
+  isPanning = false;
+  wrapper.classList.remove('grabbing');
+});
+wrapper.addEventListener('wheel', e => {
+  e.preventDefault();
+  const rect = wrapper.getBoundingClientRect();
+  const mouseX = e.clientX - rect.left;
+  const mouseY = e.clientY - rect.top;
+  const oldScale = scale;
+  const delta = e.deltaY > 0 ? -0.08 : 0.08;
+  scale = Math.max(0.06, Math.min(3, scale + delta));
+  // Zoom toward cursor position
+  panX = mouseX - (mouseX - panX) * (scale / oldScale);
+  panY = mouseY - (mouseY - panY) * (scale / oldScale);
+  applyTransform();
+}, { passive: false });
+
+function zoomIn()  { scale = Math.min(3, scale + 0.12); applyTransform(); }
+function zoomOut() { scale = Math.max(0.06, scale - 0.12); applyTransform(); }
+function resetView() { scale = 1; panX = 0; panY = 50; applyTransform(); }
+
+function fitAll() {
+  const cw = parseInt(canvas.style.width) || 5000;
+  const ch = parseInt(canvas.style.height) || 4200;
+  const ww = wrapper.clientWidth;
+  const wh = wrapper.clientHeight - 50;
+  scale = Math.min(ww / cw, wh / ch) * 0.88;
+  panX = (ww - cw * scale) / 2;
+  panY = 50 + (wh - ch * scale) / 2;
+  applyTransform();
+}
+
+</script>
+</body>
+</html>

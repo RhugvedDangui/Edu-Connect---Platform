@@ -1,0 +1,527 @@
+notation chen
+
+users [icon: user, color: blue] {
+  _id ObjectId pk
+  firstName string
+  lastName string
+  email string unique
+  password string
+  avatar string
+  role enum(pending_teacher,student,teacher,admin)
+  departmentId ObjectId fk
+  rollNumber string
+  phone string
+  bio string
+  isActive boolean
+  lastLogin Date
+  createdAt Date
+  updatedAt Date
+}
+
+departments [icon: building, color: purple] {
+  _id ObjectId pk
+  name string
+  code string unique
+  description string
+  hodId ObjectId fk
+  isActive boolean
+  createdAt Date
+  updatedAt Date
+}
+
+courses [icon: book, color: purple] {
+  _id ObjectId pk
+  name string
+  code string unique
+  departmentId ObjectId fk
+  duration number
+  totalSemesters number
+  description string
+  type enum(core,elective,open_elective)
+  isActive boolean
+  createdAt Date
+  updatedAt Date
+}
+
+curricula [icon: layers, color: purple] {
+  _id ObjectId pk
+  courseId ObjectId fk
+  name string
+  code string unique
+  regulationType enum(cbcs,nep,autonomous,affiliated)
+  version string
+  effectiveFromYear number
+  effectiveToYear number
+  totalSemesters number
+  totalCredits number
+  description string
+  isActive boolean
+  createdAt Date
+  updatedAt Date
+}
+
+course_subjects [icon: book-open, color: orange] {
+  _id ObjectId pk
+  curriculumId ObjectId fk
+  name string
+  code string
+  semester number
+  credits number
+  type enum(core,elective,open_elective)
+  description string
+  syllabus string[]
+  isActive boolean
+  createdAt Date
+  updatedAt Date
+  unique(curriculumId,code,semester)
+}
+
+academic_terms [icon: calendar, color: gray] {
+  _id ObjectId pk
+  name string
+  year number
+  semester number
+  startDate Date
+  endDate Date
+  isCurrent boolean
+  createdAt Date
+  updatedAt Date
+  unique(year,semester)
+}
+
+classrooms [icon: layout, color: green] {
+  _id ObjectId pk
+  name string
+  code string unique
+  description string
+  courseId ObjectId fk
+  year number
+  section string
+  academicTermId ObjectId fk
+  curriculumId ObjectId fk
+  createdBy ObjectId fk
+  visibility enum(public,invite_only,restricted)
+  maxStudents number
+  coverImage string
+  isArchived boolean
+  createdAt Date
+  updatedAt Date
+  unique(courseId,academicTermId,section)
+}
+
+class_memberships [icon: users, color: green] {
+  _id ObjectId pk
+  classroomId ObjectId fk
+  userId ObjectId fk
+  role enum(teacher,student)
+  status enum(pending,approved,rejected,removed)
+  requestedBy enum(teacher,student)
+  requestMessage string
+  reviewedBy ObjectId fk
+  joinedAt Date
+  createdAt Date
+  updatedAt Date
+  unique(classroomId,userId)
+}
+
+course_enrollments [icon: user-plus, color: green] {
+  _id ObjectId pk
+  courseId ObjectId fk
+  studentId ObjectId fk
+  academicTermId ObjectId fk
+  curriculumId ObjectId fk
+  enrollmentType enum(regular,lateral,elective)
+  status enum(active,completed,dropped,suspended)
+  enrolledAt Date
+  completedAt Date
+  createdAt Date
+  updatedAt Date
+  unique(courseId,studentId,academicTermId)
+}
+
+subjects [icon: book-open, color: orange] {
+  _id ObjectId pk
+  courseSubjectId ObjectId fk
+  name string
+  code string
+  classroomId ObjectId fk
+  description string
+  credits number
+  syllabus string[]
+  isActive boolean
+  createdAt Date
+  updatedAt Date
+}
+
+subject_teachers [icon: user, color: orange] {
+  _id ObjectId pk
+  subjectId ObjectId fk
+  userId ObjectId fk
+  role enum(primary,co_teacher,assistant)
+  assignedAt Date
+  createdAt Date
+  unique(subjectId,userId)
+}
+
+lectures [icon: video, color: red] {
+  _id ObjectId pk
+  subjectId ObjectId fk
+  title string
+  description string
+  createdBy ObjectId fk
+  videoPath string
+  thumbnailPath string
+  fileSize number
+  status enum(uploaded,processing,completed,failed)
+  progress number
+  errorMessage string
+  duration number
+  language string
+  lectureNumber number
+  isPublished boolean
+  createdAt Date
+  updatedAt Date
+}
+
+lecture_processing [icon: video, color: red] {
+  _id ObjectId pk
+  lectureId ObjectId fk
+  audioPath string
+  transcriptPath string
+  visualsPath string
+  translations json[]
+  instructorSpeakerId string
+  speakerCount number
+  topicCount number
+  version number
+  createdAt Date
+  updatedAt Date
+  unique(lectureId,version)
+}
+
+lecture_topics [icon: hash, color: red] {
+  _id ObjectId pk
+  lectureId ObjectId fk
+  title string
+  summary string
+  startTime number
+  endTime number
+  order number
+  keyTerms string[]
+  textbookReferences json[]
+  notesPath string
+  textbookMappingPath string
+  diagramsDir string
+  diagramCount number
+  processingStatus enum(pending,generating,completed,failed)
+  createdAt Date
+  updatedAt Date
+  unique(lectureId,order)
+}
+
+assignments [icon: file-text, color: yellow] {
+  _id ObjectId pk
+  subjectId ObjectId fk
+  title string
+  description string
+  instructions string
+  attachments json[]
+  dueDate Date
+  totalMarks number
+  createdBy ObjectId fk
+  isPublished boolean
+  allowLateSubmission boolean
+  latePenaltyPercent number
+  createdAt Date
+  updatedAt Date
+}
+
+assignment_submissions [icon: upload, color: yellow] {
+  _id ObjectId pk
+  assignmentId ObjectId fk
+  studentId ObjectId fk
+  content string
+  attachments json[]
+  submittedAt Date
+  isLate boolean
+  grade number
+  feedback string
+  gradedBy ObjectId fk
+  gradedAt Date
+  status enum(submitted,graded,returned,resubmitted)
+  submissionCount number
+  createdAt Date
+  updatedAt Date
+  unique(assignmentId,studentId)
+}
+
+quizzes [icon: help-circle, color: pink] {
+  _id ObjectId pk
+  subjectId ObjectId fk
+  title string
+  description string
+  type enum(daily,weekly,unit,practice)
+  totalMarks number
+  duration number
+  startTime Date
+  endTime Date
+  shuffleQuestions boolean
+  showResults enum(immediately,after_deadline,manual)
+  maxAttempts number
+  passingScore number
+  createdBy ObjectId fk
+  isPublished boolean
+  createdAt Date
+  updatedAt Date
+}
+
+quiz_questions [icon: message-circle, color: pink] {
+  _id ObjectId pk
+  quizId ObjectId fk
+  topicId ObjectId fk
+  question string
+  type enum(mcq,true_false,short_answer,fill_blank)
+  options json[]
+  correctAnswer json
+  marks number
+  explanation string
+  difficulty enum(easy,medium,hard)
+  order number
+  createdAt Date
+}
+
+quiz_attempts [icon: check-circle, color: pink] {
+  _id ObjectId pk
+  quizId ObjectId fk
+  studentId ObjectId fk
+  answers json[]
+  score number
+  percentage number
+  isPassed boolean
+  startedAt Date
+  completedAt Date
+  timeTaken number
+  attemptNumber number
+  createdAt Date
+  unique(quizId,studentId,attemptNumber)
+}
+
+doubts [icon: message-square, color: cyan] {
+  _id ObjectId pk
+  subjectId ObjectId fk
+  topicId ObjectId fk
+  studentId ObjectId fk
+  title string
+  question string
+  attachments json[]
+  status enum(open,answered,resolved,closed)
+  isAnonymous boolean
+  tags string[]
+  createdAt Date
+  updatedAt Date
+}
+
+doubt_votes [icon: message-square, color: cyan] {
+  _id ObjectId pk
+  doubtId ObjectId fk
+  userId ObjectId fk
+  voteType enum(upvote,downvote)
+  createdAt Date
+  unique(doubtId,userId)
+}
+
+doubt_replies [icon: corner-down-right, color: cyan] {
+  _id ObjectId pk
+  doubtId ObjectId fk
+  parentReplyId ObjectId fk
+  userId ObjectId fk
+  isAI boolean
+  content string
+  attachments json[]
+  isAccepted boolean
+  createdAt Date
+  updatedAt Date
+}
+
+announcements [icon: megaphone, color: teal] {
+  _id ObjectId pk
+  classroomId ObjectId fk
+  subjectId ObjectId fk
+  title string
+  content string
+  priority enum(low,normal,high,urgent)
+  attachments json[]
+  createdBy ObjectId fk
+  isPinned boolean
+  createdAt Date
+  updatedAt Date
+}
+
+notifications [icon: bell, color: indigo] {
+  _id ObjectId pk
+  userId ObjectId fk
+  type enum(join_request,join_approved,join_rejected,new_lecture,new_assignment,assignment_graded,new_quiz,quiz_result,doubt_reply,announcement,role_approved,deadline_reminder,system)
+  title string
+  message string
+  relatedModel enum(classroom,subject,lecture,assignment,quiz,doubt,announcement)
+  relatedId ObjectId
+  isRead boolean
+  readAt Date
+  expiresAt Date // TTL index — auto-delete after expiry (default: 30 days)
+  createdAt Date
+}
+
+student_progress [icon: trending-up, color: lime] {
+  _id ObjectId pk
+  studentId ObjectId fk
+  subjectId ObjectId fk
+  quizAverage number
+  quizzesTaken number
+  assignmentAverage number
+  assignmentsSubmitted number
+  totalTimeSpent number
+  overallScore number
+  strengths string[]
+  weaknesses string[]
+  lastActive Date
+  lastCalculatedAt Date
+  updatedAt Date
+  unique(studentId,subjectId)
+}
+
+topic_mastery [icon: target, color: lime] {
+  _id ObjectId pk
+  studentId ObjectId fk
+  topicId ObjectId fk
+  masteryLevel enum(not_started,beginner,intermediate,proficient,mastered)
+  score number
+  timeSpent number
+  attempts number
+  quizScoresOnTopic number[]
+  lastAccessed Date
+  updatedAt Date
+  unique(studentId,topicId)
+}
+
+// TTL Strategy: MongoDB TTL index on expiresAt auto-deletes expired docs
+// activity_logs — 90-day retention (set expiresAt = createdAt + 90d at insert)
+// notifications — 30-day retention (set expiresAt = createdAt + 30d at insert)
+
+activity_logs [icon: activity, color: gray] {
+  _id ObjectId pk
+  userId ObjectId fk
+  action enum(login,view_lecture,complete_lecture,submit_assignment,take_quiz,ask_doubt,chat_ai)
+  resourceType enum(classroom,subject,lecture,assignment,quiz,doubt)
+  resourceId ObjectId
+  metadata json
+  duration number
+  ipAddress string
+  createdAt Date
+  expiresAt Date // TTL index — auto-delete after expiry (default: 90 days)
+}
+
+lecture_progress [icon: play-circle, color: red] {
+  _id ObjectId pk
+  lectureId ObjectId fk
+  studentId ObjectId fk
+  watchedDuration number
+  totalDuration number
+  percentWatched number
+  lastPosition number
+  isCompleted boolean
+  topicsViewed ObjectId[]
+  notesDownloaded boolean
+  translationUsed string
+  completedAt Date
+  updatedAt Date
+  unique(lectureId,studentId)
+}
+
+role_requests [icon: shield, color: gray] {
+  _id ObjectId pk
+  userId ObjectId fk
+  requestedRole enum(teacher)
+  status enum(pending,approved,rejected)
+  justification string
+  documents json[]
+  reviewedBy ObjectId fk
+  reviewNote string
+  reviewedAt Date
+  createdAt Date
+}
+
+users.departmentId > departments._id
+departments.hodId > users._id
+
+courses.departmentId > departments._id
+
+curricula.courseId > courses._id
+
+course_subjects.curriculumId > curricula._id
+
+course_enrollments.courseId > courses._id
+course_enrollments.studentId > users._id
+course_enrollments.academicTermId > academic_terms._id
+course_enrollments.curriculumId > curricula._id
+
+classrooms.courseId > courses._id
+classrooms.academicTermId > academic_terms._id
+classrooms.curriculumId > curricula._id
+classrooms.createdBy > users._id
+
+class_memberships.classroomId > classrooms._id
+class_memberships.userId > users._id
+class_memberships.reviewedBy > users._id
+
+subjects.courseSubjectId > course_subjects._id
+subjects.classroomId > classrooms._id
+
+subject_teachers.subjectId > subjects._id
+subject_teachers.userId > users._id
+
+lectures.subjectId > subjects._id
+lectures.createdBy > users._id
+lecture_processing.lectureId > lectures._id
+lecture_topics.lectureId > lectures._id
+
+assignments.subjectId > subjects._id
+assignments.createdBy > users._id
+assignment_submissions.assignmentId > assignments._id
+assignment_submissions.studentId > users._id
+assignment_submissions.gradedBy > users._id
+
+quizzes.subjectId > subjects._id
+quizzes.createdBy > users._id
+quiz_questions.quizId > quizzes._id
+quiz_questions.topicId > lecture_topics._id
+quiz_attempts.quizId > quizzes._id
+quiz_attempts.studentId > users._id
+
+doubts.subjectId > subjects._id
+doubts.topicId > lecture_topics._id
+doubts.studentId > users._id
+doubt_votes.doubtId > doubts._id
+doubt_votes.userId > users._id
+doubt_replies.doubtId > doubts._id
+doubt_replies.parentReplyId > doubt_replies._id
+doubt_replies.userId > users._id
+
+announcements.classroomId > classrooms._id
+announcements.subjectId > subjects._id
+announcements.createdBy > users._id
+
+notifications.userId > users._id
+
+student_progress.studentId > users._id
+student_progress.subjectId > subjects._id
+
+topic_mastery.studentId > users._id
+topic_mastery.topicId > lecture_topics._id
+
+activity_logs.userId > users._id
+
+lecture_progress.lectureId > lectures._id
+lecture_progress.studentId > users._id
+
+role_requests.userId > users._id
+role_requests.reviewedBy > users._id

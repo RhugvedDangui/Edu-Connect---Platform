@@ -1,0 +1,14 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme inline {
+  --font-sans: 'Poppins', sans-serif;
+  --color-deep: #0f4c5c;
+  --color-deep-dark: #0a2f3a;
+  --color-deep-darker: #0a1f28;
+}
+
+body {
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
